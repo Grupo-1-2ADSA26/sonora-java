@@ -14,9 +14,77 @@ import java.util.ArrayList;
 import java.util.List;
 import org.apache.poi.ss.usermodel.CellType;
 
+import project.sonora.poi.apache.s3.S3Provider;
+import software.amazon.awssdk.services.s3.S3Client;
+import software.amazon.awssdk.services.s3.model.ListObjectsRequest;
+import software.amazon.awssdk.services.s3.model.ListObjectsResponse;
+import software.amazon.awssdk.services.s3.model.S3Object;
+import software.amazon.awssdk.services.s3.model.GetObjectRequest;
+import software.amazon.awssdk.core.ResponseInputStream;
+import software.amazon.awssdk.services.s3.model.GetObjectResponse;
+
 public class LeitorExcel {
 
     private final Logger logger = new Logger();
+
+    public List<Musica> extrairMusicasDoS3() {
+
+        List<Musica> todasMusicas = new ArrayList<>();
+
+        String bucketName = "sonora-bucket-grupo1";
+
+        S3Provider provider = new S3Provider();
+
+        try (S3Client s3Client = provider.getS3Client()) {
+
+            logger.info("Conectando ao bucket S3: " + bucketName);
+
+            ListObjectsRequest listRequest = ListObjectsRequest.builder()
+                    .bucket(bucketName)
+                    .build();
+
+            ListObjectsResponse response = s3Client.listObjects(listRequest);
+
+            for (S3Object objeto : response.contents()) {
+
+                String nomeArquivo = objeto.key();
+
+                if (!nomeArquivo.endsWith(".xlsx")){
+                    continue;
+                }
+
+                logger.info("Baixando arquivo: " + nomeArquivo);
+
+                GetObjectRequest getRequest = GetObjectRequest.builder()
+                        .bucket(bucketName)
+                        .key(nomeArquivo)
+                        .build();
+
+                try (ResponseInputStream<GetObjectResponse> arquivo =
+                             s3Client.getObject(getRequest)) {
+
+                    List<Musica> musicas = extrairMusica(arquivo, nomeArquivo);
+
+                    todasMusicas.addAll(musicas);
+                }
+            }
+
+            logger.sucesso(
+                    "Processamento dos arquivos S3 concluído. Total de músicas: "
+                            + todasMusicas.size()
+            );
+
+        } catch (Exception e) {
+
+            logger.erro("Erro ao processar arquivos do S3: " + e.getMessage());
+
+            throw new RuntimeException(
+                    "Não foi possível processar os arquivos do S3", e
+            );
+        }
+
+        return todasMusicas;
+    }
 
     private boolean celulaValida(Row row, int coluna) {
         if (row.getCell(coluna) == null) {
@@ -36,12 +104,12 @@ public class LeitorExcel {
         return true;
     }
 
-    public List<Musica> extrairMusica(String nomeArquivo) {
+    public List<Musica> extrairMusica(InputStream arquivo, String nomeArquivo) {
         List<Musica> musicasExtraidas = new ArrayList<>();
 
         try (
-                InputStream arquivo = new FileInputStream(nomeArquivo);
-                Workbook workbook = new XSSFWorkbook(arquivo)
+                InputStream input = arquivo;
+                Workbook workbook = new XSSFWorkbook(input)
         ) {
 
             logger.info("Iniciando leitura do arquivo: " + nomeArquivo);

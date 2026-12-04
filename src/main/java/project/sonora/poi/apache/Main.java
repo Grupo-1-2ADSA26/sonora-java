@@ -29,11 +29,12 @@ public class Main {
                 return;
             }
 
-            // 1. Leitura do Excel
-            logger.info("Iniciando leitura do arquivo Excel: " + nomeArquivo);
+
+            // 1. Leitura dos arquivos Excel no S3
+            logger.info("Iniciando leitura dos arquivos Excel no S3");
 
             LeitorExcel leitor = new LeitorExcel();
-            List<Musica> musicas = leitor.extrairMusica(nomeArquivo);
+            List<Musica> musicas = leitor.extrairMusicasDoS3();
 
             System.out.println("Músicas extraídas: " + musicas.size());
 
