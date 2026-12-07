@@ -31,7 +31,13 @@ public class LeitorExcel {
 
         List<Musica> todasMusicas = new ArrayList<>();
 
-        String bucketName = "sonora-bucket-grupo1";
+        String bucketName = System.getenv("S3_BUCKET_NAME");
+
+        if (bucketName == null || bucketName.isBlank()) {
+            throw new IllegalStateException(
+                    "A variável de ambiente S3_BUCKET_NAME não foi configurada."
+            );
+        }
 
         S3Provider provider = new S3Provider();
 
